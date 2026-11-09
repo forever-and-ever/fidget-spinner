@@ -180,11 +180,7 @@ fn void_marks_one_hop_and_stays() -> Result {
     assert_eq!(voided.voided[0].consumers, [Consumer::Judgment(a)]);
     assert!(l.frontier.invalidated(t));
     assert_eq!(l.frontier.void_sources(&l.judgment("a")?.consumes), [t]);
-    assert!(
-        l.frontier
-            .void_sources(&l.judgment("b")?.consumes)
-            .is_empty()
-    );
+    assert_eq!(l.frontier.void_sources(&l.judgment("b")?.consumes), []);
     assert_eq!(
         l.fault(json!([{"op":"void","work":"t","reason":"again"}]))?,
         Fault::Void
@@ -488,7 +484,7 @@ fn only_specification_stales_an_assignment() -> Result {
         {"op":"annotate","work":"t","text":"Blocked on the cache fix."},
         {"op":"start","work":"t"}
     ]))?;
-    assert!(stale(&ledger).is_empty());
+    assert_eq!(stale(&ledger), []);
     assert_eq!(ledger.rev("t")?, rev);
     ledger.commit(json!([{"op":"edit","work":"t","rev":rev,"data":{"change":"narrower"}}]))?;
     assert_eq!(stale(&ledger), [Finding::Stale(ledger.id("t")?)]);
