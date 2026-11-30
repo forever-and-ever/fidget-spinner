@@ -276,6 +276,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "draught"
+version = "0.1.0"
+source = "git+file:///home/main/programming/projects/draught?rev=8ec4d629fac52770a50c7d059ea30975c8c8fa45#8ec4d629fac52770a50c7d059ea30975c8c8fa45"
+dependencies = [
+ "axum",
+]
+
+[[package]]
 name = "dyn-clone"
 version = "1.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -322,7 +330,7 @@ dependencies = [
  "clap",
  "dirs",
  "fidget-spinner-core",
- "libmcp",
+ "libmcp 3.0.0 (git+https://github.com/aoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoa/libmcp.git?rev=7555b42edbbe0d30c007302115a88ea5a5fb639d)",
  "libmcp-testkit",
  "serde",
  "serde_json",
@@ -668,7 +676,25 @@ name = "libmcp"
 version = "3.0.0"
 source = "git+https://github.com/aoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoa/libmcp.git?rev=7555b42edbbe0d30c007302115a88ea5a5fb639d#7555b42edbbe0d30c007302115a88ea5a5fb639d"
 dependencies = [
- "libmcp-derive",
+ "libmcp-derive 3.0.0 (git+https://github.com/aoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoa/libmcp.git?rev=7555b42edbbe0d30c007302115a88ea5a5fb639d)",
+ "rustix",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "time",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "libmcp"
+version = "3.0.0"
+source = "git+https://github.com/forever-and-ever/libmcp.git?rev=7555b42edbbe0d30c007302115a88ea5a5fb639d#7555b42edbbe0d30c007302115a88ea5a5fb639d"
+dependencies = [
+ "libmcp-derive 3.0.0 (git+https://github.com/forever-and-ever/libmcp.git?rev=7555b42edbbe0d30c007302115a88ea5a5fb639d)",
  "rustix",
  "schemars",
  "serde",
@@ -693,11 +719,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "libmcp-derive"
+version = "3.0.0"
+source = "git+https://github.com/forever-and-ever/libmcp.git?rev=7555b42edbbe0d30c007302115a88ea5a5fb639d#7555b42edbbe0d30c007302115a88ea5a5fb639d"
+dependencies = [
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "libmcp-testkit"
 version = "3.0.0"
 source = "git+https://github.com/aoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoa/libmcp.git?rev=7555b42edbbe0d30c007302115a88ea5a5fb639d#7555b42edbbe0d30c007302115a88ea5a5fb639d"
 dependencies = [
- "libmcp",
+ "libmcp 3.0.0 (git+https://github.com/aoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoa/libmcp.git?rev=7555b42edbbe0d30c007302115a88ea5a5fb639d)",
  "serde",
  "serde_json",
  "tempfile",
@@ -1370,13 +1407,14 @@ dependencies = [
 [[package]]
 name = "trebuchet"
 version = "0.1.0"
-source = "git+file:///home/main/programming/projects/mcps/trebuchet?rev=948a452#948a4527ccc2fb30d5e3f830af950ea9e09bab78"
+source = "git+file:///home/main/programming/projects/mcps/trebuchet?rev=99cb77a718bb778ae0b767bc54ad64f4c791717e#99cb77a718bb778ae0b767bc54ad64f4c791717e"
 dependencies = [
  "axum",
  "base64",
  "clap",
+ "draught",
  "form_urlencoded",
- "libmcp",
+ "libmcp 3.0.0 (git+https://github.com/forever-and-ever/libmcp.git?rev=7555b42edbbe0d30c007302115a88ea5a5fb639d)",
  "maud",
  "rusqlite",
  "serde",

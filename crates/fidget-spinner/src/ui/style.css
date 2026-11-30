@@ -1,5 +1,5 @@
-:root { --void-line: #a8322b; --test-line: #2a6cb0; }
-@media (prefers-color-scheme: dark) { :root { --void-line: #f0857c; --test-line: #6fb0ea; } }
+/* Fidget Spinner over the board shell: void and tested states, regimes, KPI charts and the trial table. */
+:root { --void-line: var(--bad); --test-line: var(--live); }
 
 /* States beyond the shared done, running and ready skins; settled isets and reported trials are done. */
 .settled, .reported { --state-fill: var(--done); --state-line: var(--done-line); }
@@ -16,39 +16,39 @@
 .separator.regime text { fill: var(--test-line); }
 
 .stats .prose { margin: 2px 0; max-width: 120ch; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.stats .prose b { color: var(--fg); font-weight: 600; }
+.stats .prose b { color: var(--ink); }
 
 .kpi { padding: 4px 0 2px; }
 .kpi .head { display: flex; gap: 6px; align-items: baseline; font: 12px var(--mono); }
-.kpi .head b { font-weight: 600; }
+.kpi .head b { }
 .kpi .unit, .kpi .better { color: var(--muted); }
-.kpi .value { margin-left: auto; font-weight: 600; }
+.kpi .value { margin-left: auto; }
 .kpi .none { margin: 6px 0; color: var(--muted); font-size: 12px; }
 .kpi svg { display: block; overflow: visible; }
 .kpi .tick, .kpi .reference { font: 9px var(--mono); fill: var(--muted); }
-.kpi .reference { fill: var(--line); }
+.kpi .reference { fill: var(--ink); }
 .kpi line.frame { stroke: var(--rule); }
 .kpi line.epoch { stroke: var(--rule); stroke-dasharray: 2 2; }
-.kpi line.reference { stroke: var(--line); stroke-dasharray: 5 3; stroke-opacity: .6; }
+.kpi line.reference { stroke: var(--ink); stroke-dasharray: 5 3; stroke-opacity: .6; }
 .kpi line.regime { stroke: var(--test-line); stroke-width: 2; }
-.kpi .bridge path { fill: none; stroke: var(--fg); stroke-width: 1.25; }
-.kpi .bridge .head { fill: var(--fg); stroke: none; }
-.kpi .point.outgoing { fill: var(--bg); stroke: var(--fg); stroke-width: 1.25; }
-.kpi .steps { fill: none; stroke: var(--fg); stroke-width: 2; }
-.kpi .point { fill: var(--state-line, var(--wait-line)); stroke: var(--bg); stroke-width: 1; }
-.kpi .point.baseline { fill: var(--fg); }
-.kpi a:hover .point { stroke: var(--fg); stroke-width: 2; }
+.kpi .bridge path { fill: none; stroke: var(--ink); stroke-width: 1.25; }
+.kpi .bridge .head { fill: var(--ink); stroke: none; }
+.kpi .point.outgoing { fill: var(--case); stroke: var(--ink); stroke-width: 1.25; }
+.kpi .steps { fill: none; stroke: var(--ink); stroke-width: 2; }
+.kpi .point { fill: var(--state-line, var(--wait-line)); stroke: var(--case); stroke-width: 1; }
+.kpi .point.baseline { fill: var(--ink); }
+.kpi a:hover .point { stroke: var(--ink); stroke-width: 2; }
 
 .sheet { display: flex; flex-direction: column; gap: 12px; align-items: center; }
-.sheet .record { width: min(760px, 100%); box-shadow: 3px 3px 0 rgba(0, 0, 0, .18); }
+.sheet .record { width: min(760px, 100%); }
 .sheet .record .field div { white-space: pre-wrap; }
 .reading { display: block; font: 11px var(--mono); }
 .reading.better { color: var(--done-line); }
 .reading.worse { color: var(--void-line); }
 .reading.unlisted { color: var(--muted); }
 .note { display: block; }
-table.trials { border-collapse: collapse; background: var(--box); border: 1px solid var(--line); box-shadow: 3px 3px 0 rgba(0, 0, 0, .18); max-width: min(1200px, 100%); }
-table.trials th { padding: 5px 10px; text-align: left; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--strip-fg); background: var(--strip); }
+table.trials { border-collapse: collapse; background: var(--face); border: 1px solid var(--ink); max-width: min(1200px, 100%); }
+table.trials th { padding: 5px 10px; text-align: left; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--bezel-ink); background: var(--bezel); }
 table.trials td { padding: 5px 10px; vertical-align: top; border-top: 1px solid var(--rule); max-width: 38em; overflow-wrap: anywhere; }
 table.trials td:is(.trial, .at) { font: 11px var(--mono); }
 table.trials td:is(.trial, .state, .at, .regime, .control) { white-space: nowrap; }
@@ -63,7 +63,7 @@ table.trials .artifact { display: block; font: 11px var(--mono); color: var(--mu
 .kind3 { --dash: 8 3 1.5 3; }
 .stats .kinds { margin-left: auto; display: flex; gap: 14px; align-items: center; font-size: 12px; }
 .stats .kinds svg { margin-right: 5px; vertical-align: middle; }
-.stats .kinds line { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: var(--dash, none); }
+.stats .kinds line { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: var(--dash, none); }
 /* An iset drawn as a cell stands hollow for the trials it holds. */
-.cell.iset .box { fill: var(--bg); stroke-width: 1.5; stroke-dasharray: var(--dash, none); }
-.kpi .plot { fill: var(--box); }
+.cell.iset .box { fill: var(--case); stroke-width: 1.5; stroke-dasharray: var(--dash, none); }
+.kpi .plot { fill: var(--face); }
