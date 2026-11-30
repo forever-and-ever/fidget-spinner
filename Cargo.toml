@@ -20,7 +20,7 @@ libmcp-testkit = { git = "https://github.com/aoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoa
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1"
 serde_path_to_error = "0.1"
-trebuchet = { git = "file:///home/main/programming/projects/mcps/trebuchet", rev = "99cb77a718bb778ae0b767bc54ad64f4c791717e", features = ["ledger", "inspect", "board"] }
+trebuchet = { git = "file:///home/main/programming/projects/mcps/trebuchet", rev = "78fd802981f5e09b2dbae925b0eb0fb724d46b5b", features = ["ledger", "inspect", "board"] }
 thiserror = "2"
 time = { version = "0.3", features = ["formatting", "macros", "parsing", "serde"] }
 tokio = { version = "1", features = ["net", "rt-multi-thread"] }

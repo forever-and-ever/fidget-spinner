@@ -278,7 +278,7 @@ dependencies = [
 [[package]]
 name = "draught"
 version = "0.1.0"
-source = "git+file:///home/main/programming/projects/draught?rev=8ec4d629fac52770a50c7d059ea30975c8c8fa45#8ec4d629fac52770a50c7d059ea30975c8c8fa45"
+source = "git+file:///home/main/programming/projects/draught?rev=65af4ae771b75dff3adabcfce2af5db4699d8415#65af4ae771b75dff3adabcfce2af5db4699d8415"
 dependencies = [
  "axum",
 ]
@@ -1407,7 +1407,7 @@ dependencies = [
 [[package]]
 name = "trebuchet"
 version = "0.1.0"
-source = "git+file:///home/main/programming/projects/mcps/trebuchet?rev=99cb77a718bb778ae0b767bc54ad64f4c791717e#99cb77a718bb778ae0b767bc54ad64f4c791717e"
+source = "git+file:///home/main/programming/projects/mcps/trebuchet?rev=78fd802981f5e09b2dbae925b0eb0fb724d46b5b#78fd802981f5e09b2dbae925b0eb0fb724d46b5b"
 dependencies = [
  "axum",
  "base64",

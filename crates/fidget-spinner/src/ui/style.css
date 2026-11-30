@@ -39,7 +39,7 @@
 .kpi .point.baseline { fill: var(--ink); }
 .kpi a:hover .point { stroke: var(--ink); stroke-width: 2; }
 
-.sheet { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.sheet { display: flex; flex-direction: column; gap: 12px; align-items: start; }
 .sheet .record { width: min(760px, 100%); }
 .sheet .record .field div { white-space: pre-wrap; }
 .reading { display: block; font: 11px var(--mono); }
