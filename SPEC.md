@@ -25,9 +25,9 @@ flexibility never waives authorization or mathematical obligations.
 
 ## 2. Ledger
 
-A **project** is a canonical filesystem root: the nearest ancestor holding `.git`, with a linked worktree resolved to its
-main checkout, or the canonical path itself outside Git. A **frontier** belongs to one project and is addressed by a
-slug unique within it.
+A **project** is a canonical filesystem root. Worktrees share the main checkout when their common Git directory is
+named `.git`, otherwise the common directory itself. Outside Git the root is the canonical path supplied.
+A **frontier** belongs to one project and is addressed by a slug unique within it.
 
 The store holds each frontier as an append-only log of **patches**. A patch is a nonempty ordered list of operations.
 Its operations apply in order to a copy of the state, and the patch commits only if every one succeeds; a refused
@@ -486,7 +486,8 @@ Above the board, the frontier's counts, regime and incumbent baseline lead, with
 the right when there are several; then its objective, conclusion and one tile per KPI. A tile names the KPI, its direction,
 its unit and the incumbent baseline's value; from two
 readings on it charts baseline readings as steps across epochs and reported trials as dots coloured by state, reference lines
-dashed, every point a link to its record. A regime change draws a vertical rule that no step
+dashed, every point a link to its record. A key below the chart lists the reference levels from highest to lowest,
+including coincident levels. A regime change draws a vertical rule that no step
 crosses; on a bridged change's rule an arrow runs from the outgoing level, a hollow point, to the bridge's reading, drawn on the rule
 even when the bridge was elected later. A dot describes its trial, never a containing iset's answer. Epochs are named by
 baseline and time, never by ordinal. Hovering a cell or a wall's tab shows its state, headline and badge fields, answer

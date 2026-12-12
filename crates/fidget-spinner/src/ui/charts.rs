@@ -14,7 +14,7 @@ use crate::{inspect::stamp, mcp::Fault};
 const WIDTH: f64 = 340.0;
 const HEIGHT: f64 = 96.0;
 /// Plot margins: value labels on the left, epoch labels above, dates below.
-const LEFT: f64 = 44.0;
+const LEFT: f64 = 60.0;
 const RIGHT: f64 = 10.0;
 const TOP: f64 = 16.0;
 const BOTTOM: f64 = 16.0;
@@ -202,19 +202,29 @@ pub(super) fn charts(f: &Frontier, url: &str) -> Result<Vec<C>, Fault> {
             },
         ];
         let mut tile = vec![C::classed(T::Div, "head", head)];
-        // One reading has no history to draw.
-        if baselines.len() + trials.len() > 1 {
-            tile.push(plot(f, url, &baselines, &trials, &metric.refs, unit));
-        } else {
-            let mut notes = metric
-                .refs
-                .iter()
-                .map(|(label, value)| format!("{label} {}", significant(*value)))
-                .collect::<Vec<_>>();
-            if baselines.len() + trials.len() == 0 {
-                notes.insert(0, "no readings yet".into());
-            }
-            tile.push(C::classed(T::P, "none", vec![notes.join(" · ").into()]));
+        match baselines.len() + trials.len() {
+            0 => tile.push(C::classed(T::P, "none", vec!["no readings yet".into()])),
+            1 => {} // One reading has no history to draw.
+            _ => tile.push(plot(f, url, &baselines, &trials, &metric.refs, unit)),
+        }
+        if !metric.refs.is_empty() {
+            // Read the key in plot order, even for coincident or subpixel bounds.
+            let mut refs = metric.refs.iter().collect::<Vec<_>>();
+            refs.sort_by(|a, b| b.1.total_cmp(a.1));
+            let keys = refs
+                .into_iter()
+                .map(|(label, value)| {
+                    C::classed(
+                        T::Span,
+                        "reference-key",
+                        vec![
+                            format!("{label} ").into(),
+                            C::classed(T::Span, "level", vec![format!("{value:?}").into()]),
+                        ],
+                    )
+                })
+                .collect();
+            tile.push(C::classed(T::Div, "references", keys));
         }
         tiles.push(C::classed(T::Section, "kpi", tile));
     }
@@ -246,7 +256,7 @@ fn plot(
         .chain(changes.iter().map(|r| r.at.time))
         .max()
         .unwrap_or(first);
-    let span = (last - first).as_seconds_f64().max(1.0);
+    let span = (last - first).as_seconds_f64();
     let lo = points()
         .map(|p| p.value)
         .chain(refs.values().copied())
@@ -255,12 +265,7 @@ fn plot(
         .map(|p| p.value)
         .chain(refs.values().copied())
         .fold(f64::NEG_INFINITY, f64::max);
-    let pad = if hi > lo {
-        (hi - lo) * 0.08
-    } else {
-        lo.abs().max(1.0) * 0.05
-    };
-    let (low, high) = (lo - pad, hi + pad);
+    let range = hi - lo;
     // A lone instant sits mid-plot.
     let x = |at: OffsetDateTime| {
         if last == first {
@@ -269,7 +274,18 @@ fn plot(
             LEFT + (at - first).as_seconds_f64() / span * (WIDTH - LEFT - RIGHT)
         }
     };
-    let y = |value: f64| HEIGHT - BOTTOM - (value - low) / (high - low) * (HEIGHT - TOP - BOTTOM);
+    let y = |value: f64| {
+        // Pad the unit interval, not the readings: even finite endpoints can
+        // overflow on subtraction or lose the margin to rounding.
+        let fraction = if range == 0.0 {
+            0.5
+        } else if range.is_infinite() {
+            (value / 2.0 - lo / 2.0) / (hi / 2.0 - lo / 2.0)
+        } else {
+            (value - lo) / range
+        };
+        HEIGHT - BOTTOM - (fraction + 0.08) / 1.16 * (HEIGHT - TOP - BOTTOM)
+    };
     let mut drawing = vec![
         element(
             T::Rect,
@@ -282,12 +298,18 @@ fn plot(
             ],
             Vec::new(),
         ),
-        rule("frame", (LEFT, y(hi)), (WIDTH - RIGHT, y(hi))),
-        rule("frame", (LEFT, y(lo)), (WIDTH - RIGHT, y(lo))),
-        text_at(LEFT - 4.0, y(hi) + 3.5, "end", "tick", significant(hi)),
-        text_at(LEFT - 4.0, y(lo) + 3.5, "end", "tick", significant(lo)),
         text_at(LEFT, HEIGHT - 3.0, "start", "tick", day(first)),
     ];
+    for level in std::iter::once(hi).chain((hi > lo).then_some(lo)) {
+        drawing.push(rule("frame", (LEFT, y(level)), (WIDTH - RIGHT, y(level))));
+        drawing.push(text_at(
+            LEFT - 4.0,
+            y(level) + 3.5,
+            "end",
+            "tick",
+            significant(level),
+        ));
+    }
     if last != first && day(last) != day(first) {
         drawing.push(text_at(
             WIDTH - RIGHT,
@@ -327,19 +349,9 @@ fn plot(
             label_end = at + 2.0 + width + 4.0;
         }
     }
-    for (label, value) in refs {
-        drawing.push(rule(
-            "reference",
-            (LEFT, y(*value)),
-            (WIDTH - RIGHT, y(*value)),
-        ));
-        drawing.push(text_at(
-            WIDTH - RIGHT,
-            y(*value) - 3.0,
-            "end",
-            "reference",
-            format!("{label} {}", significant(*value)),
-        ));
+    for value in refs.values() {
+        let level = y(*value);
+        drawing.push(rule("reference", (LEFT, level), (WIDTH - RIGHT, level)));
     }
     for r in &changes {
         let at = x(r.at.time);

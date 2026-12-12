@@ -15,12 +15,12 @@ version = "4.3.0"
 [workspace.dependencies]
 clap = { version = "4.5", features = ["derive"] }
 dirs = "6"
-libmcp = { git = "https://github.com/aoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoa/libmcp.git", rev = "7555b42edbbe0d30c007302115a88ea5a5fb639d" }
-libmcp-testkit = { git = "https://github.com/aoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoa/libmcp.git", rev = "7555b42edbbe0d30c007302115a88ea5a5fb639d", package = "libmcp-testkit" }
+libmcp = { git = "https://github.com/forever-and-ever/libmcp.git", rev = "6b3f82d0a15ec54ca28b1aa5a5925735c0d08fc0" }
+libmcp-testkit = { git = "https://github.com/forever-and-ever/libmcp.git", rev = "6b3f82d0a15ec54ca28b1aa5a5925735c0d08fc0", package = "libmcp-testkit" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1"
 serde_path_to_error = "0.1"
-trebuchet = { git = "file:///home/main/programming/projects/mcps/trebuchet", rev = "78fd802981f5e09b2dbae925b0eb0fb724d46b5b", features = ["ledger", "inspect", "board"] }
+trebuchet = { git = "file:///home/main/programming/projects/mcps/trebuchet", rev = "81aa9046b2e252f9a11b5a86d12ee6288182fba0", features = ["ledger", "inspect", "board"] }
 thiserror = "2"
 time = { version = "0.3", features = ["formatting", "macros", "parsing", "serde"] }
 tokio = { version = "1", features = ["net", "rt-multi-thread"] }

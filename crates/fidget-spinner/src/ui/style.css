@@ -18,15 +18,19 @@
 .stats .prose { margin: 2px 0; max-width: 120ch; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .stats .prose b { color: var(--ink); }
 
-.kpi { padding: 4px 0 2px; }
-.kpi .head { display: flex; gap: 6px; align-items: baseline; font: 12px var(--mono); }
-.kpi .head b { }
+.line:has(> .kpi) { align-items: flex-start; }
+.kpi { width: 340px; max-width: 100%; padding: 4px 0 2px; overflow-wrap: anywhere; }
+.kpi > .head { display: flex; gap: 6px; align-items: baseline; font: 12px var(--mono); }
 .kpi .unit, .kpi .better { color: var(--muted); }
 .kpi .value { margin-left: auto; }
 .kpi .none { margin: 6px 0; color: var(--muted); font-size: 12px; }
-.kpi svg { display: block; overflow: visible; }
-.kpi .tick, .kpi .reference { font: 9px var(--mono); fill: var(--muted); }
-.kpi .reference { fill: var(--ink); }
+.kpi svg { display: block; max-width: 100%; height: auto; }
+.kpi .tick { font: 9px var(--mono); fill: var(--muted); }
+.kpi .references { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; font-size: 12px; }
+.kpi .reference-key { position: relative; padding-left: 19px; }
+.kpi .reference-key::before { content: ""; position: absolute; left: 0; top: .55em; width: 15px;
+  border-top: 1px dashed var(--ink); }
+.kpi .level { font: 11px var(--mono); }
 .kpi line.frame { stroke: var(--rule); }
 .kpi line.epoch { stroke: var(--rule); stroke-dasharray: 2 2; }
 .kpi line.reference { stroke: var(--ink); stroke-dasharray: 5 3; stroke-opacity: .6; }
