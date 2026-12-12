@@ -1,0 +1,8 @@
+name = "Fidget Spinner"
+url = "http://localhost:8913/"
+description = "Frontier navigator: hypotheses, trials, baselines and KPI charts."
+icon = "fidget-spinner.svg"
+
+[unit]
+scope = "user"
+name = "fidget-spinner-ui.service"

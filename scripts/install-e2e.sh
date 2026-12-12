@@ -13,6 +13,9 @@ LOCAL_ROOT="${HOME_ROOT}/local root"
 SKILL_ROOT="${HOME_ROOT}/codex skills"
 XDG_CONFIG_ROOT="${SANDBOX}/xdg config %"
 XDG_STATE_ROOT="${SANDBOX}/xdg state"
+XDG_DATA_ROOT="${SANDBOX}/xdg data"
+FRAGMENT="${XDG_CONFIG_ROOT}/bestiary/services.d/fidget-spinner.toml"
+ICON="${XDG_DATA_ROOT}/bestiary/icons/fidget-spinner.svg"
 FAKE_BIN="${SANDBOX}/fake-bin"
 SYSTEMCTL_LOG="${SANDBOX}/systemctl.log"
 SERVICE_PATH="${XDG_CONFIG_ROOT}/systemd/user/fidget-spinner-ui.service"
@@ -31,14 +34,16 @@ run_installer() {
     HOME="${HOME_ROOT}" \
     PATH="${FAKE_BIN}:${PATH}" \
     XDG_CONFIG_HOME="${XDG_CONFIG_ROOT}" \
+    XDG_DATA_HOME="${XDG_DATA_ROOT}" \
     XDG_STATE_HOME="${XDG_STATE_ROOT}" \
     XDG_RUNTIME_DIR="${SANDBOX}/runtime" \
     DBUS_SESSION_BUS_ADDRESS= \
     SYSTEMCTL_LOG="${SYSTEMCTL_LOG}" \
     HOST_HOME="${HOST_HOME}" \
     HOST_CARGO="${HOST_CARGO}" \
-    FIDGET_SPINNER_INSTALL_SYSTEMD=1 \
-    FIDGET_SPINNER_UI_BIND="${TEST_UI_BIND:-127.0.0.1:0}" \
+    FIDGET_SPINNER_UI_SERVICE_NAME=fidget-spinner-ui.service \
+    FIDGET_SPINNER_INSTALL_SYSTEMD="${TEST_SYSTEMD:-1}" \
+    FIDGET_SPINNER_UI_BIND="${TEST_UI_BIND:-127.0.0.1:18913}" \
     CARGO_HOME="${HOST_CARGO_HOME}" \
     "${INSTALLER}" "$@"
 }
@@ -57,20 +62,48 @@ if [[ "$*" == *" is-enabled "* ]]; then
   exit 1
 fi
 SYSTEMCTL
-chmod 0755 "${FAKE_BIN}/cargo" "${FAKE_BIN}/systemctl"
+cat > "${FAKE_BIN}/bestiary" <<'BESTIARY'
+#!/usr/bin/env bash
+[[ "$*" == check ]] || exit 1
+printf '%s\n' "bestiary $*" >> "${SYSTEMCTL_LOG}"
+BESTIARY
+chmod 0755 "${FAKE_BIN}/bestiary" "${FAKE_BIN}/cargo" "${FAKE_BIN}/systemctl"
 
 if TEST_UI_BIND=0.0.0.0:8913 run_installer "${LOCAL_ROOT}" "${SKILL_ROOT}" >/dev/null 2>&1; then
   fail "service installer accepted a non-loopback bind"
 fi
 
-printf 'foreign unit\n' > "${SERVICE_PATH}"
+mkdir -p "${LOCAL_ROOT}/bin"
+cat > "${LOCAL_ROOT}/bin/fidget-spinner" <<'FOREIGN'
+#!/usr/bin/env bash
+touch "${HOME}/ran-foreign"
+echo 'fidget-spinner 1.0'
+FOREIGN
+chmod 0755 "${LOCAL_ROOT}/bin/fidget-spinner"
+if run_installer "${LOCAL_ROOT}" "${SKILL_ROOT}" >/dev/null 2>&1; then
+  fail "installer adopted a foreign executable"
+fi
+[[ ! -e "${HOME_ROOT}/ran-foreign" ]] || fail "installer executed an unowned binary"
+rm "${LOCAL_ROOT}/bin/fidget-spinner"
+
+printf 'foreign unit\nExecStart=/bin/echo fidget-spinner ui serve\n' > "${SERVICE_PATH}"
 if run_installer "${LOCAL_ROOT}" "${SKILL_ROOT}" >/dev/null 2>&1; then
   fail "installer replaced an unowned service"
 fi
-[[ "$(<"${SERVICE_PATH}")" == "foreign unit" ]] || fail "unowned service bytes changed"
+grep -Fqx "foreign unit" "${SERVICE_PATH}" || fail "unowned service bytes changed"
 [[ ! -e "${LOCAL_ROOT}/bin/fidget-spinner" ]] || fail "preflight failure left a binary"
 [[ ! -e "${SKILL_ROOT}/fidget-spinner" ]] || fail "preflight failure left a skill"
 rm -f "${SERVICE_PATH}"
+
+mkdir -p "${ICON%/*}" "${FRAGMENT%/*}"
+cp "${ROOT_DIR}/assets/bestiary/fidget-spinner.toml" "${FRAGMENT}"
+ln -s "${ROOT_DIR}/crates/fidget-spinner/src/ui/favicon.svg" "${ICON}"
+if run_installer "${LOCAL_ROOT}" "${SKILL_ROOT}" >/dev/null 2>&1; then
+  fail "installer followed a symlink to a matching icon"
+fi
+[[ -L "${ICON}" && ! -e "${SERVICE_PATH}" ]] || fail "registry preflight was destructive"
+rm "${ICON}"
+cp "${ROOT_DIR}/crates/fidget-spinner/src/ui/favicon.svg" "${ICON}"
 
 mkdir -p "${XDG_STATE_ROOT}/fidget-spinner"
 printf 'ledger\n' > "${XDG_STATE_ROOT}/fidget-spinner/ledger.sqlite3"
@@ -82,8 +115,15 @@ run_installer "${LOCAL_ROOT}" "${SKILL_ROOT}"
 
 "${LOCAL_ROOT}/bin/fidget-spinner" --version | grep -Fqx "fidget-spinner ${EXPECTED_VERSION}" \
   || fail "installed binary has the wrong identity"
+grep -Fqx 'url = "http://localhost:18913/"' "${FRAGMENT}" || fail "registry port differs from service"
+tail -n +2 "${ICON}" | cmp -s - "${ROOT_DIR}/crates/fidget-spinner/src/ui/favicon.svg" \
+  || fail "registered icon differs from favicon"
+grep -Fqx 'bestiary check' "${SYSTEMCTL_LOG}" || fail "installer did not validate registry"
 first_binary_inode="$(stat -c '%i' "${LOCAL_ROOT}/bin/fidget-spinner")"
-run_installer "${LOCAL_ROOT}" "${SKILL_ROOT}"
+TEST_SYSTEMD=0 TEST_UI_BIND=127.0.0.1:18915 run_installer "${LOCAL_ROOT}" "${SKILL_ROOT}"
+grep -Fqx 'url = "http://localhost:18913/"' "${FRAGMENT}" || fail "disabled installer changed registry"
+TEST_UI_BIND='[::1]:18914' run_installer "${LOCAL_ROOT}" "${SKILL_ROOT}"
+grep -Fqx 'url = "http://[::1]:18914/"' "${FRAGMENT}" || fail "updated registry kept the old address"
 second_binary_inode="$(stat -c '%i' "${LOCAL_ROOT}/bin/fidget-spinner")"
 [[ "${first_binary_inode}" != "${second_binary_inode}" ]] \
   || fail "binary upgrade did not publish a new inode"
@@ -106,14 +146,17 @@ run_installer --uninstall "${LOCAL_ROOT}" "${SKILL_ROOT}"
 
 [[ ! -e "${LOCAL_ROOT}/bin/fidget-spinner" ]] || fail "binary survived uninstall"
 [[ ! -e "${SERVICE_PATH}" ]] || fail "owned service survived uninstall"
+[[ ! -e "${FRAGMENT}" && ! -e "${ICON}" ]] || fail "registry assets survived uninstall"
 [[ -f "${SKILL_ROOT}/fidget-spinner/user-note" ]] || fail "uninstall removed user material"
 [[ ! -e "${SKILL_ROOT}/fidget-spinner/SKILL.md" ]] || fail "owned skill file survived uninstall"
 [[ -f "${XDG_STATE_ROOT}/fidget-spinner/ledger.sqlite3" ]] \
   || fail "uninstall removed ledger state"
 
+printf 'foreign\n' > "${FRAGMENT}"
 printf 'foreign unit after uninstall\n' > "${SERVICE_PATH}"
 run_installer --uninstall "${LOCAL_ROOT}" "${SKILL_ROOT}"
 [[ "$(<"${SERVICE_PATH}")" == "foreign unit after uninstall" ]] \
   || fail "uninstall removed an unowned service"
 
+[[ "$(<"${FRAGMENT}")" == foreign ]] || fail "uninstall removed a foreign registry entry"
 printf 'install E2E passed\n'

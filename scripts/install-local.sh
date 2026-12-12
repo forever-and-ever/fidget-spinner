@@ -23,7 +23,12 @@ if [[ -z "${XDG_CONFIG_ROOT}" || "${XDG_CONFIG_ROOT}" != /* ]]; then
 fi
 SYSTEMD_USER_DIR="${XDG_CONFIG_ROOT}/systemd/user"
 UI_SERVICE_NAME="${FIDGET_SPINNER_UI_SERVICE_NAME:-fidget-spinner-ui.service}"
-LEGACY_UI_SERVICE_NAME="fidget-spinner-libgrid-ui.service"
+XDG_DATA_ROOT="${XDG_DATA_HOME:-}"
+[[ "${XDG_DATA_ROOT}" == /* ]] || XDG_DATA_ROOT="${HOME}/.local/share"
+FRAGMENT="${XDG_CONFIG_ROOT}/bestiary/services.d/fidget-spinner.toml"
+ICON="${XDG_DATA_ROOT}/bestiary/icons/fidget-spinner.svg"
+FRAGMENT_SOURCE="${ROOT_DIR}/assets/bestiary/fidget-spinner.toml"
+ICON_SOURCE="${ROOT_DIR}/crates/fidget-spinner/src/ui/favicon.svg"
 UI_BIND="${FIDGET_SPINNER_UI_BIND:-127.0.0.1:8913}"
 INSTALL_SYSTEMD="${FIDGET_SPINNER_INSTALL_SYSTEMD:-1}"
 OWNERSHIP_MARKER="managed by fidget-spinner installer"
@@ -36,17 +41,19 @@ for path in "${HOME}" "${LOCAL_ROOT}" "${SKILL_DEST_ROOT}" "${SYSTEMD_USER_DIR}"
     exit 1
   fi
 done
-if [[ ! "${UI_SERVICE_NAME}" =~ ^[A-Za-z0-9:_.@-]+\.service$ ]]; then
+if [[ ! "${UI_SERVICE_NAME}" =~ ^[A-Za-z0-9_][A-Za-z0-9:_.@-]*\.service$ ]]; then
   printf 'invalid systemd service name: %s\n' "${UI_SERVICE_NAME}" >&2
   exit 1
 fi
-if [[ "${UI_BIND}" != 127.*:* && "${UI_BIND}" != '[::1]:'* ]]; then
-  printf 'the installed navigator service requires a loopback bind: %s\n' "${UI_BIND}" >&2
-  exit 1
+if [[ "${MODE}" == "install" && "${INSTALL_SYSTEMD}" != 0 ]]; then
+  if [[ ! "${UI_BIND}" =~ ^(127\.0\.0\.1|\[::1\]):[1-9][0-9]{0,4}$ ]] || (( ${UI_BIND##*:} > 65535 )); then
+    printf 'the installed navigator needs a fixed loopback port: %s\n' "${UI_BIND}" >&2
+    exit 1
+  fi
 fi
 
 escape_sed_replacement() {
-  printf '%s' "$1" | sed -e 's/[\\/&]/\\&/g'
+  printf '%s' "$1" | sed -e 's/[\\|&]/\\&/g'
 }
 
 escape_systemd_value() {
@@ -63,11 +70,60 @@ owned_marker() {
     && [[ "$(<"${marker}")" == "${OWNERSHIP_MARKER}" ]]
 }
 
+marked() {
+  [[ -f "$1" && ! -L "$1" ]] && head -n 1 "$1" | grep -Fqx -- "$2"
+}
+
 owned_service() {
-  local path="$1"
-  [[ -f "${path}" && ! -L "${path}" ]] || return 1
-  head -n 1 "${path}" | grep -Fqx "# ${OWNERSHIP_MARKER}" \
-    || grep -Eq '^ExecStart=.*fidget-spinner.*ui serve' "${path}"
+  marked "$1" "# ${OWNERSHIP_MARKER}"
+}
+
+# Adopt only byte-identical hand-installed assets, never symlinks.
+replaceable_asset() {
+  local path="$1" source="$2" marker="$3"
+  [[ ! -L "${path}" ]] || return 1
+  [[ -e "${path}" ]] || return 0
+  marked "${path}" "${marker}" || { [[ -f "${path}" ]] && cmp -s "${source}" "${path}"; }
+}
+
+render_asset() {
+  printf '%s\n' "$2" || return 1
+  if [[ "$1" == "${FRAGMENT_SOURCE}" ]]; then
+    sed -e "s|localhost:8913|${UI_BIND/#127.0.0.1:/localhost:}|" \
+      -e "s|fidget-spinner-ui\.service|${UI_SERVICE_NAME}|" "$1"
+  else
+    cat "$1"
+  fi
+}
+
+registry_asset() {
+  local path="$1" source="$2" marker="$3" staged
+  if [[ "${MODE}" == uninstall ]]; then
+    if marked "${path}" "${marker}"; then
+      rm -f -- "${path}"
+    fi
+    return
+  fi
+  if ! replaceable_asset "${path}" "${source}" "${marker}"; then
+    printf 'refusing to replace unowned registry asset: %s\n' "${path}" >&2
+    return 1
+  fi
+  [[ "$4" == publish ]] || return 0
+  mkdir -p "${path%/*}"
+  staged="$(mktemp "${path}.XXXXXX")"
+  if ! render_asset "${source}" "${marker}" > "${staged}" \
+    || ! chmod 0644 "${staged}" || ! mv -fT "${staged}" "${path}"; then
+    rm -f -- "${staged}"
+    return 1
+  fi
+}
+
+registry() {
+  registry_asset "${ICON}" "${ICON_SOURCE}" "<!-- ${OWNERSHIP_MARKER} -->" "$1"
+  registry_asset "${FRAGMENT}" "${FRAGMENT_SOURCE}" "# ${OWNERSHIP_MARKER}" "$1"
+  if [[ "$1" == publish ]] && command -v bestiary >/dev/null 2>&1; then
+    XDG_CONFIG_HOME="${XDG_CONFIG_ROOT}" XDG_DATA_HOME="${XDG_DATA_ROOT}" bestiary check
+  fi
 }
 
 legacy_owned_skill() {
@@ -91,7 +147,7 @@ install_skill() {
     if [[ -L "${dest_dir}" && "$(readlink "${dest_dir}")" == "${source_dir}" ]]; then
       rm -f "${dest_dir}"
       mkdir "${dest_dir}"
-    elif [[ ! -d "${dest_dir}" ]] \
+    elif [[ -L "${dest_dir}" || ! -d "${dest_dir}" ]] \
       || { ! owned_marker "${marker}" && ! legacy_owned_skill "${source_dir}" "${dest_dir}"; }; then
       printf 'refusing to replace unowned skill path: %s\n' "${dest_dir}" >&2
       return 1
@@ -116,7 +172,7 @@ uninstall_skill() {
   if [[ -L "${dest_dir}" && "$(readlink "${dest_dir}")" == "${source_dir}" ]]; then
     rm -f "${dest_dir}"
     printf 'removed legacy skill symlink: %s\n' "${dest_dir}"
-  elif [[ -d "${dest_dir}" ]] && owned_marker "${dest_dir}/${SKILL_MARKER_NAME}"; then
+  elif [[ ! -L "${dest_dir}" && -d "${dest_dir}" ]] && owned_marker "${dest_dir}/${SKILL_MARKER_NAME}"; then
     rm -f "${dest_dir}/${SKILL_MARKER_NAME}"
     if [[ -f "${dest_dir}/SKILL.md" && ! -L "${dest_dir}/SKILL.md" ]]; then
       rm -f "${dest_dir}/SKILL.md"
@@ -142,25 +198,22 @@ retire_unshipped_skills() {
   done
 }
 
-install_binary() {
+preflight_binary() {
   local binary="${LOCAL_BIN_DIR}/fidget-spinner"
-  local staged_binary
-  if [[ -e "${binary}" || -L "${binary}" ]] && [[ ! -f "${binary}" || -L "${binary}" ]]; then
+  if [[ -L "${binary}" || ( -e "${binary}" && ! -f "${binary}" ) ]]; then
     printf 'refusing non-regular binary path: %s\n' "${binary}" >&2
     return 1
   fi
-  if [[ -e "${BINARY_MARKER}" || -L "${BINARY_MARKER}" ]]; then
-    owned_marker "${BINARY_MARKER}" || {
-      printf 'refusing invalid binary ownership marker: %s\n' "${BINARY_MARKER}" >&2
-      return 1
-    }
-  elif [[ -e "${binary}" || -L "${binary}" ]]; then
-    if [[ -L "${binary}" || ! -x "${binary}" ]] \
-      || [[ "$("${binary}" --version 2>/dev/null || true)" != fidget-spinner\ * ]]; then
-      printf 'refusing to replace unowned binary path: %s\n' "${binary}" >&2
-      return 1
-    fi
+  if [[ -e "${binary}" || -e "${BINARY_MARKER}" || -L "${BINARY_MARKER}" ]] \
+    && ! owned_marker "${BINARY_MARKER}"; then
+    printf 'refusing unowned binary or marker: %s\n' "${binary}" >&2
+    return 1
   fi
+}
+
+install_binary() {
+  local binary="${LOCAL_BIN_DIR}/fidget-spinner" staged_binary
+  preflight_binary
   staged_binary="$(mktemp "${LOCAL_BIN_DIR}/.fidget-spinner.XXXXXX")"
   if ! install -m 0755 \
     "${CARGO_TARGET_DIR}/release/fidget-spinner" \
@@ -168,7 +221,7 @@ install_binary() {
     rm -f "${staged_binary}"
     return 1
   fi
-  if ! mv -f "${staged_binary}" "${binary}"; then
+  if ! mv -fT "${staged_binary}" "${binary}"; then
     rm -f "${staged_binary}"
     return 1
   fi
@@ -179,37 +232,16 @@ install_binary() {
 
 uninstall_binary() {
   local binary="${LOCAL_BIN_DIR}/fidget-spinner"
-  if owned_marker "${BINARY_MARKER}"; then
+  if owned_marker "${BINARY_MARKER}" && [[ ! -L "${binary}" ]]; then
     rm -f "${binary}" "${BINARY_MARKER}"
     printf 'removed binary: %s\n' "${binary}"
-  elif [[ -x "${binary}" && ! -L "${binary}" ]] \
-    && [[ "$("${binary}" --version 2>/dev/null || true)" == fidget-spinner\ * ]]; then
-    rm -f "${binary}"
-    printf 'removed legacy installer binary: %s\n' "${binary}"
   elif [[ -e "${binary}" || -L "${binary}" || -e "${BINARY_MARKER}" || -L "${BINARY_MARKER}" ]]; then
     printf 'preserved unowned binary path: %s\n' "${binary}" >&2
   fi
 }
 
 preflight_install() {
-  local binary="${LOCAL_BIN_DIR}/fidget-spinner"
-  if [[ -e "${BINARY_MARKER}" || -L "${BINARY_MARKER}" ]]; then
-    owned_marker "${BINARY_MARKER}" || {
-      printf 'refusing invalid binary ownership marker: %s\n' "${BINARY_MARKER}" >&2
-      return 1
-    }
-    if [[ -e "${binary}" || -L "${binary}" ]] && [[ ! -f "${binary}" || -L "${binary}" ]]; then
-      printf 'refusing non-regular binary path: %s\n' "${binary}" >&2
-      return 1
-    fi
-  elif [[ -e "${binary}" || -L "${binary}" ]]; then
-    if [[ -L "${binary}" || ! -x "${binary}" ]] \
-      || [[ "$("${binary}" --version 2>/dev/null || true)" != fidget-spinner\ * ]]; then
-      printf 'refusing to replace unowned binary path: %s\n' "${binary}" >&2
-      return 1
-    fi
-  fi
-
+  preflight_binary
   local name source_dir dest_dir
   for name in "${SKILLS[@]}"; do
     source_dir="${SKILL_SOURCE_ROOT}/${name}"
@@ -218,7 +250,7 @@ preflight_install() {
       continue
     fi
     if [[ -e "${dest_dir}" || -L "${dest_dir}" ]]; then
-      if [[ ! -d "${dest_dir}" ]] \
+      if [[ -L "${dest_dir}" || ! -d "${dest_dir}" ]] \
         || { ! owned_marker "${dest_dir}/${SKILL_MARKER_NAME}" \
           && ! legacy_owned_skill "${source_dir}" "${dest_dir}"; }; then
         printf 'refusing to replace unowned skill path: %s\n' "${dest_dir}" >&2
@@ -232,61 +264,12 @@ preflight_install() {
   done
 
   if [[ "${INSTALL_SYSTEMD}" != "0" ]] && command -v systemctl >/dev/null 2>&1; then
+    registry preflight
     local service_path="${SYSTEMD_USER_DIR}/${UI_SERVICE_NAME}"
     if [[ -e "${service_path}" || -L "${service_path}" ]] && ! owned_service "${service_path}"; then
       printf 'refusing to replace unowned service: %s\n' "${service_path}" >&2
       return 1
     fi
-  fi
-}
-
-listener_pid_for_bind() {
-  local bind="$1"
-  local port="${bind##*:}"
-  command -v ss >/dev/null 2>&1 || return 0
-  ss -ltnp "( sport = :${port} )" 2>/dev/null \
-    | sed -n 's/.*pid=\([0-9]\+\).*/\1/p' \
-    | head -n 1
-}
-
-evict_conflicting_navigator() {
-  local pid
-  pid="$(listener_pid_for_bind "${UI_BIND}")"
-  if [[ -z "${pid}" ]]; then
-    return 0
-  fi
-  local cmd
-  cmd="$(ps -p "${pid}" -o args= || true)"
-  if [[ "${cmd}" == *"fidget-spinner ui serve"* ]]; then
-    kill "${pid}"
-    for _ in {1..20}; do
-      if ! kill -0 "${pid}" 2>/dev/null; then
-        printf 'stopped conflicting navigator process: pid=%s\n' "${pid}"
-        return 0
-      fi
-      sleep 0.1
-    done
-    printf 'failed to stop conflicting navigator process: pid=%s\n' "${pid}" >&2
-    return 1
-  fi
-  printf 'refusing to steal %s from non-spinner process: %s\n' "${UI_BIND}" "${cmd}" >&2
-  return 1
-}
-
-retire_legacy_ui_service() {
-  if [[ "${LEGACY_UI_SERVICE_NAME}" == "${UI_SERVICE_NAME}" ]]; then
-    return 0
-  fi
-  local legacy_service_path="${SYSTEMD_USER_DIR}/${LEGACY_UI_SERVICE_NAME}"
-  if [[ -e "${legacy_service_path}" || -L "${legacy_service_path}" ]]; then
-    if ! owned_service "${legacy_service_path}"; then
-      printf 'preserved unowned legacy service: %s\n' "${legacy_service_path}" >&2
-      return 0
-    fi
-    if command -v systemctl >/dev/null 2>&1; then
-      systemctl --user disable --now "${LEGACY_UI_SERVICE_NAME}" >/dev/null 2>&1 || true
-    fi
-    rm -f "${legacy_service_path}"
   fi
 }
 
@@ -305,7 +288,6 @@ install_ui_service() {
   local staging_dir
   local staged_service
   mkdir -p "${SYSTEMD_USER_DIR}"
-  retire_legacy_ui_service
   if [[ -e "${service_path}" || -L "${service_path}" ]] && ! owned_service "${service_path}"; then
     printf 'refusing to replace unowned service: %s\n' "${service_path}" >&2
     return 1
@@ -325,43 +307,34 @@ install_ui_service() {
     printf 'refusing invalid generated service: %s\n' "${service_path}" >&2
     return 1
   fi
-  mv -f "${staged_service}" "${service_path}"
+  mv -fT "${staged_service}" "${service_path}"
   rmdir "${staging_dir}"
   printf 'installed user service: %s\n' "${service_path}"
 
-  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-  if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" && -S "${XDG_RUNTIME_DIR}/bus" ]]; then
-    export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
-  fi
   if ! systemctl --user daemon-reload; then
     printf 'systemd user manager unavailable; skipping navigator service activation\n' >&2
-    return 0
-  fi
-  evict_conflicting_navigator
-  if systemctl --user is-enabled --quiet "${UI_SERVICE_NAME}"; then
-    systemctl --user restart "${UI_SERVICE_NAME}"
-    printf 'restarted user service: %s\n' "${UI_SERVICE_NAME}"
   else
-    systemctl --user enable --now "${UI_SERVICE_NAME}"
-    printf 'enabled user service: %s\n' "${UI_SERVICE_NAME}"
+    if ! systemctl --user is-enabled --quiet "${UI_SERVICE_NAME}"; then
+      systemctl --user enable "${UI_SERVICE_NAME}"
+    fi
+    systemctl --user restart "${UI_SERVICE_NAME}"
   fi
+  registry publish
 }
 
 uninstall_local() {
   local service_path="${SYSTEMD_USER_DIR}/${UI_SERVICE_NAME}"
-  if [[ -e "${service_path}" || -L "${service_path}" ]]; then
+  if [[ "${INSTALL_SYSTEMD}" != "0" ]]; then
     if owned_service "${service_path}"; then
-      if [[ "${INSTALL_SYSTEMD}" != "0" ]] && command -v systemctl >/dev/null 2>&1; then
-        systemctl --user disable --now "${UI_SERVICE_NAME}" >/dev/null 2>&1 || true
+      if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user disable --now "${UI_SERVICE_NAME}"
       fi
       rm -f "${service_path}"
-      printf 'removed user service: %s\n' "${service_path}"
-    else
-      printf 'preserved unowned service: %s\n' "${service_path}" >&2
+      if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user daemon-reload
+      fi
     fi
-  fi
-  if [[ "${INSTALL_SYSTEMD}" != "0" ]] && command -v systemctl >/dev/null 2>&1; then
-    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    registry publish
   fi
   uninstall_binary
   local name
